@@ -83,6 +83,12 @@ public class AimZone : MonoBehaviour
     const float minSpanShare = 0.5f;
     const float minGrowChange = 0.1f;
 
+    static readonly KeyCode[] moveKeys =
+    {
+        KeyCode.W, KeyCode.A, KeyCode.S, KeyCode.D,
+        KeyCode.UpArrow, KeyCode.LeftArrow, KeyCode.DownArrow, KeyCode.RightArrow
+    };
+
     enum Step { None, Aiming, LockingOn, Growing, Showing, Leaving }
     enum Problem { None, WrongWay, Tilted, Thick, Thin, Narrow, WrongSize, Short, DeadEnd }
 
@@ -291,9 +297,21 @@ public class AimZone : MonoBehaviour
     bool CanRestartAiming()
     {
         bool ready = step == Step.None && playerInside && !done && !waitForExit && Time.timeScale > 0f
-            && cutController.state == CutController.State.Normal;
+            && cutController.state == CutController.State.Normal && !MoveKeyHeld();
         stillTimer = ready && PlayerStopped() ? stillTimer + Time.deltaTime : 0f;
         return ready && stillTimer >= stopTime;
+    }
+
+    static bool MoveKeyHeld()
+    {
+        foreach (KeyCode key in moveKeys)
+        {
+            if (Input.GetKey(key))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     bool PlayerStopped()
@@ -420,6 +438,12 @@ public class AimZone : MonoBehaviour
 
     void UpdateAiming(float deltaTime)
     {
+        if (MoveKeyHeld())
+        {
+            walkedOff = true;
+            StepBack();
+            return;
+        }
         bool steering = ReadAimInput();
         if (steering)
         {
