@@ -30,7 +30,8 @@ public static class LevelCatalog
     public sealed class Chapter
     {
         public readonly string Label, Title, Description, Tag, ColorClass;
-        /// <summary>Level name written to analytics (tutorial / level01 / level02). Matches the menu, not the scene name.</summary>
+        /// <summary>Level name written to analytics (tutorial / level01 / level02 / level03). Stays with the level, not its menu slot:
+        /// the menu was reordered in Nov 2026 (LEVEL 01 = Difficult Level = level03), and old data keeps meaning the same level.</summary>
         public readonly string AnalyticsId;
         public readonly Lesson[] Lessons;
         public Chapter(string analyticsId, string label, string title, string description, string tag, string colorClass, params Lesson[] lessons)
@@ -47,12 +48,12 @@ public static class LevelCatalog
             new Lesson(TutorialScene, 0, "Level1", "Cut to fit", "A low ceiling, a wall that hides a gap, and a road that ends. Change your shape and your view to get through.", "CUTTING + PERSPECTIVE", 0),
             new Lesson(TutorialScene, 1, "FirstBridge", "First bridge", "Leave a thin slice on the gold ledge and line it up with the gap. Your bridge is made of your color.", "AIM + COLOR", 6),
             new Lesson(TutorialScene, 2, "BuildingBridge", "Building Bridge", "The road ends in 2D. Find the hidden path, leave a slice of yourself on the ledge, and line it up with the gap from the lookout.", "HIDDEN PATHS + CUTTING + AIM", 6)),
-        new Chapter("level01", "LEVEL 01", "New Level", "Explore a new puzzle with color and perspective.", "COLOR + PERSPECTIVE", "jump",
+        new Chapter("level03", "LEVEL 01", "Difficult Level", "Everything you've learned, all at once.", "CHALLENGE", "glass",
+            new Lesson("DifficultLevel", "Difficult Level", "A harder puzzle that combines cutting, perspective and color.", "CUTTING + PERSPECTIVE + COLOR", 8)),
+        new Chapter("level01", "LEVEL 02", "New Level", "Explore a new puzzle with color and perspective.", "COLOR + PERSPECTIVE", "jump",
             new Lesson("NewLevel", "New Level", "Use color switching and perspective to overcome obstacles and reach the exit.", "COLOR + PERSPECTIVE", 4)),
-        new Chapter("level02", "LEVEL 02", "Glass Paradox", "Blue can't get in. Orange can't stand.", "PERSPECTIVE + COLOR", "glass",
-            new Lesson("GlassParadox", "Glass Paradox", "Whatever you line up turns into glass of your slice's color. Pick the color, then find the one floor that holds you.", "AIM + COLOR + SWITCHING", 8)),
-        new Chapter("level03", "LEVEL 03", "Difficult Level", "Everything you've learned, all at once.", "CHALLENGE", "glass",
-            new Lesson("DifficultLevel", "Difficult Level", "A harder puzzle that combines cutting, perspective and color.", "CUTTING + PERSPECTIVE + COLOR", 8))
+        new Chapter("level02", "LEVEL 03", "Glass Paradox", "Blue can't get in. Orange can't stand.", "PERSPECTIVE + COLOR", "glass",
+            new Lesson("GlassParadox", "Glass Paradox", "Whatever you line up turns into glass of your slice's color. Pick the color, then find the one floor that holds you.", "AIM + COLOR + SWITCHING", 8))
     };
 
     public static bool IsComplete(string id) => PlayerPrefs.GetInt(CompletionPrefix + id, 0) == 1;
@@ -64,7 +65,7 @@ public static class LevelCatalog
     }
     public static void MarkComplete(string scene, int checkpoint = 0)
     {
-        var lesson = Find(scene, checkpoint);
+        var lesson = LessonAt(scene, checkpoint);
         if (lesson == null) return;
         PlayerPrefs.SetInt(CompletionPrefix + lesson.Id, 1);
         PlayerPrefs.Save();
@@ -77,15 +78,35 @@ public static class LevelCatalog
         return null;
     }
     /// <summary>
+    /// The lesson a room (checkpoint, 0-based) belongs to: the scene's last lesson that starts at or before it.
+    /// A one-lesson level with checkpoints (Difficult Level) has every room in its single lesson.
+    /// </summary>
+    public static Lesson LessonAt(string scene, int checkpoint)
+    {
+        Lesson best = null;
+        foreach (var chapter in Chapters)
+            foreach (var lesson in chapter.Lessons)
+                if (lesson.Scene == scene && lesson.Checkpoint <= checkpoint && (best == null || lesson.Checkpoint > best.Checkpoint))
+                    best = lesson;
+        return best;
+    }
+    /// <summary>True when finishing this room finishes its lesson: it is the scene's last room, or the next room starts a new lesson.</summary>
+    public static bool EndsLesson(string scene, int checkpoint, int roomCount)
+    {
+        return checkpoint >= roomCount - 1 || Find(scene, checkpoint + 1) != null;
+    }
+    /// <summary>
     /// Analytics names for a checkpoint (0-based) of a scene: menu level ID/title and the lesson title the player sees.
     /// Lesson.Id stays the save key and is not written to analytics. Scenes outside the catalog fall back to the scene name.
     /// </summary>
     public static SegmentInfo AnalyticsSegment(string scene, int checkpoint, int segmentCount)
     {
-        foreach (var chapter in Chapters)
-            foreach (var lesson in chapter.Lessons)
-                if (lesson.Scene == scene && lesson.Checkpoint == checkpoint)
-                    return new SegmentInfo(scene, chapter.AnalyticsId, chapter.Title, checkpoint + 1, segmentCount, lesson.Title);
+        var found = LessonAt(scene, checkpoint);
+        if (found != null)
+            foreach (var chapter in Chapters)
+                foreach (var lesson in chapter.Lessons)
+                    if (lesson == found)
+                        return new SegmentInfo(scene, chapter.AnalyticsId, chapter.Title, checkpoint + 1, segmentCount, lesson.Title);
         string fallback = string.IsNullOrEmpty(scene) ? "unknown" : scene;
         return new SegmentInfo(fallback, fallback.ToLowerInvariant(), fallback, checkpoint + 1, segmentCount, "segment_" + (checkpoint + 1));
     }

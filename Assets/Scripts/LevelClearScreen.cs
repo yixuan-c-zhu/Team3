@@ -68,8 +68,9 @@ public class LevelClearScreen : MonoBehaviour
         Time.timeScale = 0f;
         StopGameInput();
 
-        int used = levelManager.CutsUsed();
-        cutsText.text = string.Format(cutsFormat, used, levelManager.maxCuts);
+        // Whole run, including the rooms before any checkpoints.
+        int used = levelManager.TotalCutsUsed();
+        cutsText.text = string.Format(cutsFormat, used, levelManager.TotalCutsGiven());
 
         bool earnedReward = used <= rewardMaxCuts;
         rewardBadge.SetActive(earnedReward);

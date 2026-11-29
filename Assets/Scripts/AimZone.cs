@@ -73,6 +73,8 @@ public class AimZone : MonoBehaviour
     const float sideRange = 60f;
     const float minUpAngle = 8f;
     const float maxUpAngle = 65f;
+    // How far below a low line-up angle the player may drag (keeps the camera off the floor).
+    const float lowAngleMargin = 3f;
     const float goalTolerance = 0.1f;
     const float glowWidthScale = 1.8f;
     const float flashWidthScale = 3f;
@@ -115,6 +117,8 @@ public class AimZone : MonoBehaviour
     private float upAngle;
     private float goalSideAngle;
     private float goalUpAngle;
+    // Usually minUpAngle. Lower when the line-up spot is below the piece (target higher than the spot), so it stays reachable.
+    private float lowestUpAngle = minUpAngle;
     private Vector3 lastMousePos;
 
     private Vector3 cameraPos;
@@ -264,6 +268,12 @@ public class AimZone : MonoBehaviour
             MakeSpotGuide();
         }
         outlineMat = targetOutline.material;
+        // The aim spot is fixed by the line-up math, so the ground can sit between the camera and the
+        // target. Draw the outline (and its ShapeOutline copies, which share this material) on top.
+        if (outlineMat.HasProperty("_ZTest"))
+        {
+            outlineMat.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always);
+        }
         outlineColor = outlineMat.color;
         defaultOutlineColor = outlineColor;
         outlineWidth = targetOutline.widthMultiplier;
@@ -430,7 +440,7 @@ public class AimZone : MonoBehaviour
         }
 
         sideAngle = goalSideAngle + startSideOffset;
-        upAngle = Mathf.Clamp(goalUpAngle + startUpOffset, minUpAngle, maxUpAngle);
+        upAngle = Mathf.Clamp(goalUpAngle + startUpOffset, lowestUpAngle, maxUpAngle);
         PlaceOrbitCamera();
 
         ShowOutline();
@@ -573,7 +583,7 @@ public class AimZone : MonoBehaviour
         }
 
         sideAngle = Mathf.Clamp(sideAngle, goalSideAngle - sideRange, goalSideAngle + sideRange);
-        upAngle = Mathf.Clamp(upAngle, minUpAngle, maxUpAngle);
+        upAngle = Mathf.Clamp(upAngle, lowestUpAngle, maxUpAngle);
         return aimDragging;
     }
 
@@ -593,6 +603,7 @@ public class AimZone : MonoBehaviour
         orbitDistance = centerToSpot.magnitude;
         goalSideAngle = Mathf.Atan2(centerToSpot.x, centerToSpot.z) * Mathf.Rad2Deg;
         goalUpAngle = Mathf.Asin(centerToSpot.y / orbitDistance) * Mathf.Rad2Deg;
+        lowestUpAngle = Mathf.Min(minUpAngle, goalUpAngle - lowAngleMargin);
     }
 
     void PlaceOrbitCamera()

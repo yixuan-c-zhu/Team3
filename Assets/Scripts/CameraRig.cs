@@ -46,6 +46,9 @@ public class CameraRig : MonoBehaviour
     private Vector3 aimPosition;
     private Quaternion aimRotation;
     private float aimFov;
+    private float normalNear;
+    // Near clip while aiming: aim spots can sit just above the floor (Difficult Level's second jelly).
+    const float aimNear = 0.05f;
     private float shownDistance3D = -1f;
 
     private float flat = 1f;
@@ -130,6 +133,7 @@ public class CameraRig : MonoBehaviour
             cam = GetComponent<Camera>();
         }
         normalFov = cam.fieldOfView;
+        normalNear = cam.nearClipPlane;
         rotX = angle3D;
         flat = is2D ? 1f : 0f;
         if (player != null)
@@ -445,6 +449,7 @@ public class CameraRig : MonoBehaviour
             fov = Mathf.Lerp(fov, aimFov, aimBlend);
             ortho *= 1f - aimBlend;
         }
+        cam.nearClipPlane = Mathf.Lerp(normalNear, aimNear, aimBlend);
 
         cam.transform.SetPositionAndRotation(camPos, camRot);
         cam.orthographicSize = size2D;

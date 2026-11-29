@@ -22,8 +22,12 @@
 | 菜单 | Unity 场景 | `level` | 段（`segment` · `segment_name`） |
 |---|---|---|---|
 | Tutorial | Tutorial | `tutorial` | 1 Cut to fit · 2 Leave a little behind · 3 First bridge · 4 Building Bridge |
-| LEVEL 01 | NewLevel | `level01` | 1 New Level |
-| LEVEL 02 | GlassParadox | `level02` | 1 Glass Paradox |
+| LEVEL 01 | DifficultLevel | `level03` | 1–2 Difficult Level（粉色门 B 后有一个检查点） |
+| LEVEL 02 | NewLevel | `level01` | 1 New Level |
+| LEVEL 03 | GlassParadox | `level02` | 1 Glass Paradox |
+
+`level` 跟随关卡本身，不跟随菜单位置：2026-11 菜单重新排序后（Difficult Level 移到 LEVEL 01），
+各关卡的 `level` 保持不变，旧数据和新数据仍然可以直接比较。
 
 Tutorial 是一个关卡：3 个检查点 + 1 个终点。一次完整的 Tutorial 记录为
 `level_start` → `segment_start` → … → `checkpoint_reached`（×3）→ `segment_start` → … → `level_complete`。

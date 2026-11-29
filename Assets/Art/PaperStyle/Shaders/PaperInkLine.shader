@@ -14,6 +14,8 @@ Shader "Paper/InkLine"
         _GapLength ("Gap length", Float) = 0.3
         [Enum(World,0,ScreenPixels,1)] _DashSpace ("Dash units", Float) = 0
         _DashScroll ("Dash scroll speed", Float) = 0
+        // Always = drawn on top of walls and floors. AimZone sets it on its outline while aiming.
+        [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth test", Float) = 4
     }
 
     SubShader
@@ -26,6 +28,7 @@ Shader "Paper/InkLine"
             Tags { "LightMode" = "UniversalForward" }
             Cull Off
             ZWrite Off
+            ZTest [_ZTest]
             Blend SrcAlpha OneMinusSrcAlpha
 
             HLSLPROGRAM

@@ -83,6 +83,18 @@ public class LevelManager : MonoBehaviour
         return maxCuts - cutsLeft;
     }
 
+    /// <summary>Cuts used in the whole run: this room plus the earlier rooms of a checkpoint scene.</summary>
+    public int TotalCutsUsed()
+    {
+        return CutsUsed() + (checkpoints != null ? checkpoints.EarlierCutsUsed : 0);
+    }
+
+    /// <summary>Cuts handed out in the whole run: this room's plus the earlier rooms' of a checkpoint scene.</summary>
+    public int TotalCutsGiven()
+    {
+        return maxCuts + (checkpoints != null ? checkpoints.EarlierCutsGiven : 0);
+    }
+
     public void CompleteLevel()
     {
         if (isLoading || isCompleted)
