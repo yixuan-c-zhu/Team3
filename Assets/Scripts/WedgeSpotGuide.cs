@@ -1,8 +1,10 @@
 using UnityEngine;
 
 // The same spot guide AimZone draws when Show Spot Guide is on (it frames the player standing on the
-// spot, follows them around the spot, and falls back to the expected slice or the slice left there),
-// but drawn as a wedge (a ramp) instead of a box.
+// spot, follows them around the spot, and falls back to the slice left there or to the spot itself),
+// but drawn as a wedge (a ramp) instead of a box. Seen from the side the wedge is an isosceles right
+// triangle sized to the player: both legs are the player's width or height, whichever is smaller, so it
+// always fits inside their body and grows or shrinks with them. Its tall edge sits on the player's High Side face.
 // Use: turn off Show Spot Guide on the AimZone, put this on its own object, and give it a LineRenderer
 // on another object to draw with (this script switches that object on and off).
 public class WedgeSpotGuide : MonoBehaviour
@@ -58,10 +60,12 @@ public class WedgeSpotGuide : MonoBehaviour
         }
 
         PieceSpot spot = aimZone.pieceSpot;
-        Bounds expected = GetExpectedPieceBounds(spot);
-        Bounds footprint = expected;
+        float floor = spot.GetFloorCenter().y;
         Bounds playerBounds = cutController.player.GetComponent<Collider>().bounds;
         CuttablePiece spotPiece = spot.GetPiece();
+        // What the wedge frames: the player on the spot, else the slice left there, else a player-sized
+        // box standing on the spot (a preview of the cut they can make there).
+        Bounds footprint;
         if (spot.Holds(playerBounds))
         {
             footprint = playerBounds;
@@ -70,56 +74,58 @@ public class WedgeSpotGuide : MonoBehaviour
         {
             footprint = spotPiece.GetComponent<Collider>().bounds;
         }
-        SetWedgeLines(GetGuideBox(expected, footprint));
-    }
-
-    Bounds GetExpectedPieceBounds(PieceSpot spot)
-    {
-        Vector3 center = spot.GetFloorCenter() + Vector3.up * (aimZone.pieceSize.y / 2f);
-        return new Bounds(center, aimZone.pieceSize);
-    }
-
-    // Same as AimZone.GetGuideBox: the height comes from the expected slice, the sides from the footprint.
-    Bounds GetGuideBox(Bounds expected, Bounds footprint)
-    {
-        int thinSide = GetThinSide(aimZone.pieceSize);
-        Vector3 min = expected.min;
-        Vector3 max = expected.max;
-        for (int axis = 0; axis < 3; axis += 2)
+        else
         {
-            if (axis != thinSide)
-            {
-                min[axis] = footprint.min[axis];
-                max[axis] = footprint.max[axis];
-            }
-            min[axis] = min[axis] - guideMargin;
-            max[axis] = max[axis] + guideMargin;
+            Vector3 center = spot.GetFloorCenter() + Vector3.up * (playerBounds.size.y / 2f);
+            footprint = new Bounds(center, playerBounds.size);
         }
+        SetWedgeLines(GetWedgeBox(footprint, floor));
+    }
+
+    // The box the wedge fills. Both legs of the triangle (the run along High Side and the rise) are the
+    // footprint's width or height, whichever is smaller, so the wedge always fits on the body it frames.
+    // The run ends at the footprint's High Side face; the depth is the footprint's full depth.
+    Bounds GetWedgeBox(Bounds footprint, float floor)
+    {
+        int rise = GetRiseAxis();
+        int across = rise == 0 ? 2 : 0;
+        float leg = Mathf.Min(footprint.size[rise], footprint.max.y - floor);
+
+        Vector3 min = footprint.min;
+        Vector3 max = footprint.max;
+        if (highSide[rise] >= 0f)
+        {
+            min[rise] = max[rise] - leg;
+        }
+        else
+        {
+            max[rise] = min[rise] + leg;
+        }
+        min.y = floor;
+        max.y = floor + leg;
+
+        // Same small margin as AimZone's guide on every side, kept equal on both legs.
+        min[rise] = min[rise] - guideMargin;
+        max[rise] = max[rise] + guideMargin;
+        min[across] = min[across] - guideMargin;
+        max[across] = max[across] + guideMargin;
         min.y = min.y + guideLift;
+        max.y = max.y + guideLift + guideMargin * 2f;
 
         Bounds box = new Bounds();
         box.SetMinMax(min, max);
         return box;
     }
 
-    static int GetThinSide(Vector3 size)
+    int GetRiseAxis()
     {
-        int thinSide = 0;
-        if (size.y < size[thinSide])
-        {
-            thinSide = 1;
-        }
-        if (size.z < size[thinSide])
-        {
-            thinSide = 2;
-        }
-        return thinSide;
+        return Mathf.Abs(highSide.x) >= Mathf.Abs(highSide.z) ? 0 : 2;
     }
 
     // A wedge filling the box: flat on the bottom, full height on the high side, zero height on the low side.
     void SetWedgeLines(Bounds box)
     {
-        int rise = Mathf.Abs(highSide.x) >= Mathf.Abs(highSide.z) ? 0 : 2;
+        int rise = GetRiseAxis();
         int across = rise == 0 ? 2 : 0;
         bool positive = highSide[rise] >= 0f;
         float low = positive ? box.min[rise] : box.max[rise];
